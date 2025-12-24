@@ -1,0 +1,1183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>SMFD Hydrant Inspector</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Roboto Mono', 'Courier New', monospace;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            color: #e8e8e8;
+            -webkit-font-smoothing: antialiased;
+            overflow-x: hidden;
+        }
+
+        #root {
+            min-height: 100vh;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useCallback } = React;
+
+        // REPLACE THIS WITH YOUR CSV DATA
+        const HYDRANT_CSV_DATA = `hydrant_number,latitude,longitude,nearest_address,street_name,water_flow,color,last_inspection_date,assigned_shift,work_order_status
+H-001,37.895577,-122.517999,251 Laurel Grove Ave,Laurel Grove Ave,1000,Green,2025-11-18,Shift 1C,In Progress
+H-002,37.899627,-122.476371,33 Elm Court,Elm Court,800,Orange,2025-11-30,Shift 4C,None
+H-003,37.890214,-122.517877,734 Rock Hill Road,Rock Hill Road,2000,Blue,2025-06-27,Shift 9A,None
+H-004,37.887968,-122.497745,778 Tiburon Blvd,Tiburon Blvd,2500,Blue,2025-11-13,Shift 9A,None
+H-005,37.881115,-122.502775,105 Belvedere Ave,Belvedere Ave,800,Orange,2025-09-17,Shift 1C,None
+H-006,37.907844,-122.455803,652 Paradise Drive,Paradise Drive,1500,Blue,2025-07-18,Shift 6A,None
+H-007,37.900383,-122.501869,350 Main Street,Main Street,1200,Green,2025-08-22,Shift 7B,None
+H-008,37.893156,-122.487654,789 Beach Road,Beach Road,2000,Blue,2025-10-05,Shift 4A,Pending
+H-009,37.885421,-122.512334,456 Oak Avenue,Oak Avenue,1000,Green,2025-09-30,Shift 1B,None
+H-010,37.901287,-122.468923,234 Pine Street,Pine Street,1800,Blue,2025-11-02,Shift 6C,None
+H-011,37.897534,-122.495467,567 Maple Lane,Maple Lane,800,Orange,2025-07-14,Shift 9B,None
+H-012,37.889675,-122.503821,890 Cedar Way,Cedar Way,1500,Blue,2025-08-28,Shift 1A,None
+H-013,37.905123,-122.478912,123 Willow Road,Willow Road,1200,Green,2025-10-17,Shift 4B,None
+H-014,37.891098,-122.489234,456 Birch Circle,Birch Circle,2500,Blue,2025-06-30,Shift 7A,Pending
+H-015,37.898765,-122.507654,789 Spruce Drive,Spruce Drive,1000,Green,2025-09-08,Shift 6B,None
+H-016,37.886432,-122.496123,321 Elm Court,Elm Court,800,Orange,2025-11-21,Shift 9C,None
+H-017,37.903567,-122.482345,654 Tiburon Blvd,Tiburon Blvd,1800,Blue,2025-07-25,Shift 1C,None
+H-018,37.894321,-122.513567,987 Paradise Drive,Paradise Drive,1500,Blue,2025-08-15,Shift 4C,None
+H-019,37.888765,-122.491234,147 Main Street,Main Street,1200,Green,2025-10-22,Shift 7C,None
+H-020,37.902345,-122.475678,258 Beach Road,Beach Road,2000,Blue,2025-06-18,Shift 6A,None
+H-021,37.895678,-122.509876,369 Oak Avenue,Oak Avenue,800,Orange,2025-09-12,Shift 1B,None
+H-022,37.887123,-122.497890,741 Pine Street,Pine Street,1000,Green,2025-11-05,Shift 9A,Pending
+H-023,37.906789,-122.461234,852 Maple Lane,Maple Lane,1800,Blue,2025-07-08,Shift 4A,None
+H-024,37.899234,-122.504567,963 Cedar Way,Cedar Way,1500,Blue,2025-08-19,Shift 1C,None
+H-025,37.892567,-122.486789,159 Willow Road,Willow Road,1200,Green,2025-10-11,Shift 6B,None
+H-026,37.904321,-122.479012,267 Birch Circle,Birch Circle,2500,Blue,2025-06-24,Shift 7A,None
+H-027,37.890456,-122.511234,378 Spruce Drive,Spruce Drive,800,Orange,2025-09-16,Shift 4B,None
+H-028,37.897890,-122.493456,489 Rock Hill Road,Rock Hill Road,1000,Green,2025-11-09,Shift 9B,None
+H-029,37.885789,-122.506789,591 Belvedere Ave,Belvedere Ave,1800,Blue,2025-07-02,Shift 1A,None
+H-030,37.908123,-122.472345,603 Laurel Grove Ave,Laurel Grove Ave,1500,Blue,2025-08-26,Shift 6C,None
+H-031,37.901567,-122.498123,714 Tiburon Blvd,Tiburon Blvd,1200,Green,2025-10-28,Shift 4C,None
+H-032,37.893890,-122.488567,825 Paradise Drive,Paradise Drive,2000,Blue,2025-06-15,Shift 7B,None
+H-033,37.889123,-122.514890,936 Main Street,Main Street,800,Orange,2025-09-21,Shift 1B,None
+H-034,37.905678,-122.465123,148 Beach Road,Beach Road,1000,Green,2025-11-14,Shift 9C,Pending
+H-035,37.896234,-122.510456,259 Oak Avenue,Oak Avenue,1800,Blue,2025-07-12,Shift 6A,None
+H-036,37.887567,-122.494789,361 Pine Street,Pine Street,1500,Blue,2025-08-31,Shift 1C,None
+H-037,37.902890,-122.481234,472 Maple Lane,Maple Lane,1200,Green,2025-10-07,Shift 4A,None
+H-038,37.898123,-122.507012,583 Cedar Way,Cedar Way,2500,Blue,2025-06-21,Shift 7C,None
+H-039,37.891456,-122.492345,694 Willow Road,Willow Road,800,Orange,2025-09-25,Shift 9A,None
+H-040,37.906234,-122.476890,706 Birch Circle,Birch Circle,1000,Green,2025-11-19,Shift 1A,None
+H-041,37.894567,-122.515678,817 Spruce Drive,Spruce Drive,1800,Blue,2025-07-05,Shift 6B,None
+H-042,37.886890,-122.499234,928 Rock Hill Road,Rock Hill Road,1500,Blue,2025-08-09,Shift 4B,None
+H-043,37.907345,-122.463567,140 Belvedere Ave,Belvedere Ave,1200,Green,2025-10-15,Shift 7A,None
+H-044,37.900123,-122.502890,251 Laurel Grove Ave,Laurel Grove Ave,2000,Blue,2025-06-28,Shift 9B,None
+H-045,37.892234,-122.485123,362 Tiburon Blvd,Tiburon Blvd,800,Orange,2025-09-04,Shift 1B,None
+H-046,37.904890,-122.478345,473 Paradise Drive,Paradise Drive,1000,Green,2025-11-28,Shift 6C,None
+H-047,37.895789,-122.508567,584 Main Street,Main Street,1800,Blue,2025-07-21,Shift 4C,None
+H-048,37.888234,-122.496678,695 Beach Road,Beach Road,1500,Blue,2025-08-13,Shift 7B,None
+H-049,37.903456,-122.483890,707 Oak Avenue,Oak Avenue,1200,Green,2025-10-20,Shift 1C,None
+H-050,37.896567,-122.511123,818 Pine Street,Pine Street,2500,Blue,2025-06-11,Shift 9C,None`;
+
+        const HydrantInspectorApp = () => {
+            const [currentPage, setCurrentPage] = useState('main');
+            const [hydrants, setHydrants] = useState([]);
+            const [userLocation, setUserLocation] = useState(null);
+            const [proximityRadius, setProximityRadius] = useState(50);
+            const [searchQuery, setSearchQuery] = useState('');
+            const [selectedHydrant, setSelectedHydrant] = useState(null);
+            const [gpsError, setGpsError] = useState(null);
+            const [selectedShift, setSelectedShift] = useState('Shift 1A');
+            
+            const [inspectionData, setInspectionData] = useState({
+                date: new Date().toISOString().split('T')[0],
+                type: 'annual',
+                color: 'Red',
+                waterFlowed: false,
+                streetMarker: false,
+                capsInstalled: false,
+                valveTested: false,
+                vegetationCleared: false,
+                leftInService: false,
+                outOfService: false,
+                notes: ''
+            });
+            
+            const [workOrderData, setWorkOrderData] = useState({
+                maintenanceRequest: '',
+                repairRequired: '',
+                emergencyAction: '',
+                notes: ''
+            });
+
+            // Parse CSV data
+            useEffect(() => {
+                const parseCSV = (csv) => {
+                    const lines = csv.trim().split('\n');
+                    const headers = lines[0].split(',');
+                    return lines.slice(1).map(line => {
+                        const values = line.split(',');
+                        return headers.reduce((obj, header, index) => {
+                            obj[header.trim()] = values[index]?.trim() || '';
+                            return obj;
+                        }, {});
+                    });
+                };
+                
+                setHydrants(parseCSV(HYDRANT_CSV_DATA));
+            }, []);
+
+            // Get user location
+            useEffect(() => {
+                if ('geolocation' in navigator) {
+                    const watchId = navigator.geolocation.watchPosition(
+                        (position) => {
+                            setUserLocation({
+                                lat: position.coords.latitude,
+                                lng: position.coords.longitude
+                            });
+                            setGpsError(null);
+                        },
+                        (error) => {
+                            setGpsError(error.message);
+                        },
+                        { enableHighAccuracy: true, maximumAge: 10000, timeout: 5000 }
+                    );
+                    
+                    return () => navigator.geolocation.clearWatch(watchId);
+                } else {
+                    setGpsError('GPS not supported on this device');
+                }
+            }, []);
+
+            // Calculate distance using Haversine formula
+            const calculateDistance = useCallback((lat1, lon1, lat2, lon2) => {
+                const R = 20902231; // Earth's radius in feet
+                const dLat = (lat2 - lat1) * Math.PI / 180;
+                const dLon = (lon2 - lon1) * Math.PI / 180;
+                const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+                          Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                          Math.sin(dLon/2) * Math.sin(dLon/2);
+                const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+                return R * c;
+            }, []);
+
+            // Get nearby hydrants
+            const getNearbyHydrants = useCallback(() => {
+                if (!userLocation) return [];
+                
+                return hydrants
+                    .map(hydrant => ({
+                        ...hydrant,
+                        distance: calculateDistance(
+                            userLocation.lat,
+                            userLocation.lng,
+                            parseFloat(hydrant.latitude),
+                            parseFloat(hydrant.longitude)
+                        )
+                    }))
+                    .filter(hydrant => hydrant.distance <= proximityRadius)
+                    .sort((a, b) => a.distance - b.distance);
+            }, [userLocation, hydrants, proximityRadius, calculateDistance]);
+
+            // Search hydrants
+            const getSearchedHydrants = useCallback(() => {
+                if (!searchQuery) return getNearbyHydrants();
+                
+                const query = searchQuery.toLowerCase();
+                return hydrants.filter(hydrant => 
+                    hydrant.nearest_address.toLowerCase().includes(query) ||
+                    hydrant.hydrant_number.toLowerCase().includes(query)
+                );
+            }, [searchQuery, hydrants, getNearbyHydrants]);
+
+            // Get hydrants by shift
+            const getHydrantsByShift = useCallback(() => {
+                return hydrants
+                    .filter(h => h.assigned_shift === selectedShift)
+                    .sort((a, b) => a.street_name.localeCompare(b.street_name));
+            }, [hydrants, selectedShift]);
+
+            const handleInspectionSubmit = (createWorkOrder = false) => {
+                console.log('Inspection submitted:', { hydrant: selectedHydrant, ...inspectionData });
+                alert(`Inspection submitted for ${selectedHydrant.hydrant_number}`);
+                
+                if (createWorkOrder) {
+                    setCurrentPage('workorder');
+                } else {
+                    setInspectionData({
+                        date: new Date().toISOString().split('T')[0],
+                        type: 'annual',
+                        color: 'Red',
+                        waterFlowed: false,
+                        streetMarker: false,
+                        capsInstalled: false,
+                        valveTested: false,
+                        vegetationCleared: false,
+                        leftInService: false,
+                        outOfService: false,
+                        notes: ''
+                    });
+                    setCurrentPage('detail');
+                }
+            };
+
+            const handleWorkOrderSubmit = () => {
+                const workOrderText = `
+FIRE HYDRANT WORK ORDER
+Hydrant: ${selectedHydrant.hydrant_number}
+Address: ${selectedHydrant.nearest_address}
+Maintenance Request: ${workOrderData.maintenanceRequest || 'N/A'}
+Repair Required: ${workOrderData.repairRequired || 'N/A'}
+Emergency Action: ${workOrderData.emergencyAction || 'N/A'}
+Notes: ${workOrderData.notes || 'None'}
+Timestamp: ${new Date().toLocaleString()}`;
+
+                console.log('Work order submitted:', workOrderText);
+                alert('Work order created! In production, this would email to prevention@smfd.org');
+                
+                setWorkOrderData({ maintenanceRequest: '', repairRequired: '', emergencyAction: '', notes: '' });
+                setCurrentPage('main');
+            };
+
+            // Lucide React icons as SVG
+            const Icons = {
+                Droplet: () => (
+                    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>
+                    </svg>
+                ),
+                Search: () => (
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+                    </svg>
+                ),
+                FileText: () => (
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>
+                    </svg>
+                ),
+                MapPin: () => (
+                    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>
+                    </svg>
+                ),
+                AlertCircle: () => (
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+                    </svg>
+                ),
+                CheckCircle: () => (
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>
+                    </svg>
+                )
+            };
+
+            const HeaderNav = () => (
+                <div className="header-nav" onClick={() => setCurrentPage('main')}>
+                    <Icons.Droplet />
+                    <span>SMFD Hydrant Inspector</span>
+                </div>
+            );
+
+            const MainPage = () => {
+                const displayHydrants = getSearchedHydrants();
+                
+                return (
+                    <div className="page">
+                        <HeaderNav />
+                        
+                        <div className="controls-panel">
+                            <div className="proximity-control">
+                                <label>Proximity Radius</label>
+                                <select 
+                                    value={proximityRadius} 
+                                    onChange={(e) => setProximityRadius(Number(e.target.value))}
+                                    className="select-input"
+                                >
+                                    <option value={20}>20 feet</option>
+                                    <option value={50}>50 feet</option>
+                                    <option value={100}>100 feet</option>
+                                </select>
+                            </div>
+                            
+                            <div className="search-control">
+                                <Icons.Search />
+                                <input
+                                    type="text"
+                                    placeholder="Search by address or hydrant number..."
+                                    value={searchQuery}
+                                    onChange={(e) => setSearchQuery(e.target.value)}
+                                    className="search-input"
+                                />
+                            </div>
+                        </div>
+
+                        {gpsError && (
+                            <div className="error-banner">
+                                <Icons.AlertCircle />
+                                <span>GPS Error: {gpsError}</span>
+                            </div>
+                        )}
+
+                        {!userLocation && !gpsError && (
+                            <div className="loading-state">
+                                <Icons.MapPin />
+                                <p>Acquiring GPS location...</p>
+                            </div>
+                        )}
+
+                        <div className="action-buttons">
+                            <button 
+                                className="secondary-btn"
+                                onClick={() => setCurrentPage('assignments')}
+                            >
+                                <Icons.FileText />
+                                Assignment Lists
+                            </button>
+                        </div>
+
+                        <div className="hydrant-list">
+                            <h2>Nearby Hydrants ({displayHydrants.length})</h2>
+                            {displayHydrants.map(hydrant => (
+                                <div 
+                                    key={hydrant.hydrant_number}
+                                    className="hydrant-card"
+                                    onClick={() => {
+                                        setSelectedHydrant(hydrant);
+                                        setCurrentPage('detail');
+                                    }}
+                                >
+                                    <div className="hydrant-header">
+                                        <span className="hydrant-number">{hydrant.hydrant_number}</span>
+                                        {hydrant.distance && (
+                                            <span className="distance">{Math.round(hydrant.distance)} ft</span>
+                                        )}
+                                    </div>
+                                    <div className="hydrant-address">{hydrant.nearest_address}</div>
+                                    <div className="hydrant-meta">
+                                        <span className={`color-badge ${hydrant.color.toLowerCase()}`}>
+                                            {hydrant.color}
+                                        </span>
+                                        <span>{hydrant.assigned_shift}</span>
+                                    </div>
+                                </div>
+                            ))}
+                            
+                            {displayHydrants.length === 0 && userLocation && (
+                                <div className="empty-state">
+                                    <Icons.MapPin />
+                                    <p>No hydrants found within {proximityRadius} feet</p>
+                                    <p className="hint">Try increasing the proximity radius or using search</p>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                );
+            };
+
+            const DetailPage = () => (
+                <div className="page">
+                    <HeaderNav />
+                    
+                    <div className="detail-container">
+                        <div className="detail-header">
+                            <h1>{selectedHydrant.hydrant_number}</h1>
+                            <span className={`color-badge large ${selectedHydrant.color.toLowerCase()}`}>
+                                {selectedHydrant.color}
+                            </span>
+                        </div>
+
+                        <div className="detail-grid">
+                            <div className="detail-item">
+                                <label>Address</label>
+                                <div>{selectedHydrant.nearest_address}</div>
+                            </div>
+                            <div className="detail-item">
+                                <label>Water Flow</label>
+                                <div>{selectedHydrant.water_flow} GPM</div>
+                            </div>
+                            <div className="detail-item">
+                                <label>Last Inspection</label>
+                                <div>{selectedHydrant.last_inspection_date}</div>
+                            </div>
+                            <div className="detail-item">
+                                <label>Assigned Shift</label>
+                                <div>{selectedHydrant.assigned_shift}</div>
+                            </div>
+                            <div className="detail-item">
+                                <label>Work Order Status</label>
+                                <div>{selectedHydrant.work_order_status}</div>
+                            </div>
+                        </div>
+
+                        <button 
+                            className="primary-btn large"
+                            onClick={() => setCurrentPage('inspection')}
+                        >
+                            Start Inspection
+                        </button>
+                    </div>
+                </div>
+            );
+
+            const InspectionPage = () => (
+                <div className="page">
+                    <HeaderNav />
+                    
+                    <div className="form-container">
+                        <h1>Inspection: {selectedHydrant.hydrant_number}</h1>
+                        <p className="form-subtitle">{selectedHydrant.nearest_address}</p>
+
+                        <div className="form-group">
+                            <label>Date of Inspection</label>
+                            <input
+                                type="date"
+                                value={inspectionData.date}
+                                onChange={(e) => setInspectionData({...inspectionData, date: e.target.value})}
+                                className="text-input"
+                            />
+                        </div>
+
+                        <div className="form-group">
+                            <label>Type of Inspection</label>
+                            <select
+                                value={inspectionData.type}
+                                onChange={(e) => setInspectionData({...inspectionData, type: e.target.value})}
+                                className="select-input"
+                            >
+                                <option value="annual">Annual</option>
+                                <option value="prevention">Prevention</option>
+                                <option value="hazard">Hazard</option>
+                                <option value="other">Other</option>
+                            </select>
+                        </div>
+
+                        <div className="form-group">
+                            <label>Color of Hydrant</label>
+                            <select
+                                value={inspectionData.color}
+                                onChange={(e) => setInspectionData({...inspectionData, color: e.target.value})}
+                                className="select-input"
+                            >
+                                <option value="Red">Red</option>
+                                <option value="Orange">Orange</option>
+                                <option value="Green">Green</option>
+                                <option value="Blue">Blue</option>
+                            </select>
+                        </div>
+
+                        <div className="checkbox-grid">
+                            {[
+                                { key: 'waterFlowed', label: 'Water Flowed' },
+                                { key: 'streetMarker', label: 'Street Marker' },
+                                { key: 'capsInstalled', label: 'Caps Installed' },
+                                { key: 'valveTested', label: 'Valve Tested' },
+                                { key: 'vegetationCleared', label: 'Vegetation Cleared' },
+                                { key: 'leftInService', label: 'Hydrant Left in Service' },
+                                { key: 'outOfService', label: 'Hydrant Out of Service' }
+                            ].map(item => (
+                                <label key={item.key} className="checkbox-label">
+                                    <input
+                                        type="checkbox"
+                                        checked={inspectionData[item.key]}
+                                        onChange={(e) => setInspectionData({
+                                            ...inspectionData,
+                                            [item.key]: e.target.checked
+                                        })}
+                                    />
+                                    <span>{item.label}</span>
+                                    {inspectionData[item.key] && <Icons.CheckCircle />}
+                                </label>
+                            ))}
+                        </div>
+
+                        <div className="form-group">
+                            <label>Other Notes ({inspectionData.notes.length}/200)</label>
+                            <textarea
+                                value={inspectionData.notes}
+                                onChange={(e) => setInspectionData({
+                                    ...inspectionData,
+                                    notes: e.target.value.slice(0, 200)
+                                })}
+                                className="textarea-input"
+                                rows="4"
+                                placeholder="Enter any additional notes..."
+                            />
+                        </div>
+
+                        <div className="button-group">
+                            <button 
+                                className="secondary-btn"
+                                onClick={() => handleInspectionSubmit(false)}
+                            >
+                                Submit
+                            </button>
+                            <button 
+                                className="primary-btn"
+                                onClick={() => handleInspectionSubmit(true)}
+                            >
+                                Submit / Work Order
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            );
+
+            const WorkOrderPage = () => (
+                <div className="page">
+                    <HeaderNav />
+                    
+                    <div className="form-container">
+                        <h1>Work Order: {selectedHydrant.hydrant_number}</h1>
+                        <p className="form-subtitle">{selectedHydrant.nearest_address}</p>
+
+                        <div className="form-group">
+                            <label>Maintenance Request</label>
+                            <select
+                                value={workOrderData.maintenanceRequest}
+                                onChange={(e) => setWorkOrderData({...workOrderData, maintenanceRequest: e.target.value})}
+                                className="select-input"
+                            >
+                                <option value="">-- Select --</option>
+                                <option value="paint">Paint</option>
+                                <option value="riser">Riser</option>
+                                <option value="leak">Leak</option>
+                                <option value="clearance">Clearance</option>
+                                <option value="upgrade">Upgrade</option>
+                                <option value="cap/s">Cap/s</option>
+                                <option value="rotate">Rotate</option>
+                                <option value="install">Install</option>
+                                <option value="street_marker">Street Marker</option>
+                                <option value="flow_test">Flow Test</option>
+                            </select>
+                        </div>
+
+                        <div className="form-group">
+                            <label>Repair Required</label>
+                            <select
+                                value={workOrderData.repairRequired}
+                                onChange={(e) => setWorkOrderData({...workOrderData, repairRequired: e.target.value})}
+                                className="select-input"
+                            >
+                                <option value="">-- Select --</option>
+                                <option value="leak">Leak</option>
+                                <option value="damage">Damage</option>
+                                <option value="valve">Valve</option>
+                                <option value="clearance">Clearance</option>
+                                <option value="rotate">Rotate</option>
+                                <option value="upgrade">Upgrade</option>
+                            </select>
+                        </div>
+
+                        <div className="form-group">
+                            <label>Emergency Action</label>
+                            <select
+                                value={workOrderData.emergencyAction}
+                                onChange={(e) => setWorkOrderData({...workOrderData, emergencyAction: e.target.value})}
+                                className="select-input"
+                            >
+                                <option value="">-- Select --</option>
+                                <option value="damage_from_mv">Damage from MV</option>
+                                <option value="replaced_by_mmwd">Replaced by MMWD</option>
+                                <option value="replaced_by_contractor">Replaced by Contractor</option>
+                                <option value="replaced_by_smfd">Replaced by SMFD Staff</option>
+                                <option value="shut_off_water">Shut Off Water</option>
+                                <option value="taken_out_of_service">Taken Out of Service</option>
+                                <option value="other">Other</option>
+                            </select>
+                        </div>
+
+                        <div className="form-group">
+                            <label>Notes ({workOrderData.notes.length}/200)</label>
+                            <textarea
+                                value={workOrderData.notes}
+                                onChange={(e) => setWorkOrderData({
+                                    ...workOrderData,
+                                    notes: e.target.value.slice(0, 200)
+                                })}
+                                className="textarea-input"
+                                rows="4"
+                                placeholder="Enter work order details..."
+                            />
+                        </div>
+
+                        <button 
+                            className="primary-btn large"
+                            onClick={handleWorkOrderSubmit}
+                        >
+                            Submit Work Order
+                        </button>
+                    </div>
+                </div>
+            );
+
+            const AssignmentsPage = () => {
+                const shiftHydrants = getHydrantsByShift();
+                
+                return (
+                    <div className="page">
+                        <HeaderNav />
+                        
+                        <div className="assignments-container">
+                            <h1>Assignment Lists</h1>
+                            
+                            <div className="form-group">
+                                <label>Select Shift</label>
+                                <select
+                                    value={selectedShift}
+                                    onChange={(e) => setSelectedShift(e.target.value)}
+                                    className="select-input"
+                                >
+                                    <option value="Prevention Staff">Prevention Staff</option>
+                                    <option value="Shift 1A">Shift 1A</option>
+                                    <option value="Shift 1B">Shift 1B</option>
+                                    <option value="Shift 1C">Shift 1C</option>
+                                    <option value="Shift 4A">Shift 4A</option>
+                                    <option value="Shift 4B">Shift 4B</option>
+                                    <option value="Shift 4C">Shift 4C</option>
+                                    <option value="Shift 6A">Shift 6A</option>
+                                    <option value="Shift 6B">Shift 6B</option>
+                                    <option value="Shift 6C">Shift 6C</option>
+                                    <option value="Shift 7A">Shift 7A</option>
+                                    <option value="Shift 7B">Shift 7B</option>
+                                    <option value="Shift 7C">Shift 7C</option>
+                                    <option value="Shift 9A">Shift 9A</option>
+                                    <option value="Shift 9B">Shift 9B</option>
+                                    <option value="Shift 9C">Shift 9C</option>
+                                </select>
+                            </div>
+
+                            <div className="hydrant-list">
+                                <h2>{selectedShift} Hydrants ({shiftHydrants.length})</h2>
+                                {shiftHydrants.map(hydrant => (
+                                    <div 
+                                        key={hydrant.hydrant_number}
+                                        className="hydrant-card"
+                                        onClick={() => {
+                                            setSelectedHydrant(hydrant);
+                                            setCurrentPage('detail');
+                                        }}
+                                    >
+                                        <div className="hydrant-header">
+                                            <span className="hydrant-number">{hydrant.hydrant_number}</span>
+                                        </div>
+                                        <div className="hydrant-address">{hydrant.nearest_address}</div>
+                                        <div className="hydrant-meta">
+                                            <span className={`color-badge ${hydrant.color.toLowerCase()}`}>
+                                                {hydrant.color}
+                                            </span>
+                                            <span>{hydrant.street_name}</span>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+                );
+            };
+
+            return (
+                <div className="app-container">
+                    {currentPage === 'main' && <MainPage />}
+                    {currentPage === 'detail' && <DetailPage />}
+                    {currentPage === 'inspection' && <InspectionPage />}
+                    {currentPage === 'workorder' && <WorkOrderPage />}
+                    {currentPage === 'assignments' && <AssignmentsPage />}
+
+                    <style>{`
+                        .app-container {
+                            min-height: 100vh;
+                            padding-bottom: 2rem;
+                        }
+
+                        .page {
+                            max-width: 800px;
+                            margin: 0 auto;
+                            padding: 0 1rem;
+                        }
+
+                        .header-nav {
+                            display: flex;
+                            align-items: center;
+                            gap: 1rem;
+                            padding: 1.5rem 0;
+                            cursor: pointer;
+                            color: #ff6b35;
+                            font-weight: 700;
+                            font-size: 1.25rem;
+                            letter-spacing: 0.5px;
+                            border-bottom: 3px solid #ff6b35;
+                            margin-bottom: 2rem;
+                            transition: all 0.3s ease;
+                        }
+
+                        .header-nav:hover {
+                            transform: translateX(5px);
+                            border-bottom-color: #ff8c61;
+                        }
+
+                        .controls-panel {
+                            display: grid;
+                            gap: 1rem;
+                            margin-bottom: 2rem;
+                            background: rgba(22, 33, 62, 0.8);
+                            padding: 1.5rem;
+                            border-radius: 12px;
+                            border: 2px solid rgba(255, 107, 53, 0.3);
+                            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+                        }
+
+                        .proximity-control {
+                            display: flex;
+                            flex-direction: column;
+                            gap: 0.5rem;
+                        }
+
+                        .proximity-control label {
+                            font-size: 0.85rem;
+                            text-transform: uppercase;
+                            letter-spacing: 1px;
+                            color: #ff6b35;
+                            font-weight: 600;
+                        }
+
+                        .search-control {
+                            display: flex;
+                            align-items: center;
+                            gap: 0.75rem;
+                            background: rgba(26, 26, 46, 0.6);
+                            padding: 0.75rem 1rem;
+                            border-radius: 8px;
+                            border: 2px solid rgba(255, 107, 53, 0.2);
+                        }
+
+                        .search-control svg {
+                            color: #ff6b35;
+                        }
+
+                        .search-input {
+                            flex: 1;
+                            background: transparent;
+                            border: none;
+                            color: #e8e8e8;
+                            font-size: 1rem;
+                            outline: none;
+                            font-family: 'Roboto Mono', monospace;
+                        }
+
+                        .search-input::placeholder {
+                            color: rgba(232, 232, 232, 0.4);
+                        }
+
+                        .select-input {
+                            background: rgba(26, 26, 46, 0.8);
+                            color: #e8e8e8;
+                            border: 2px solid rgba(255, 107, 53, 0.3);
+                            padding: 0.75rem 1rem;
+                            border-radius: 8px;
+                            font-size: 1rem;
+                            cursor: pointer;
+                            font-family: 'Roboto Mono', monospace;
+                            transition: all 0.3s ease;
+                        }
+
+                        .select-input:hover {
+                            border-color: #ff6b35;
+                            background: rgba(26, 26, 46, 1);
+                        }
+
+                        .select-input:focus {
+                            outline: none;
+                            border-color: #ff6b35;
+                            box-shadow: 0 0 0 3px rgba(255, 107, 53, 0.2);
+                        }
+
+                        .error-banner {
+                            display: flex;
+                            align-items: center;
+                            gap: 0.75rem;
+                            background: rgba(220, 38, 38, 0.2);
+                            color: #fca5a5;
+                            padding: 1rem;
+                            border-radius: 8px;
+                            border: 2px solid rgba(220, 38, 38, 0.4);
+                            margin-bottom: 1rem;
+                        }
+
+                        .loading-state {
+                            text-align: center;
+                            padding: 3rem 1rem;
+                            color: #94a3b8;
+                        }
+
+                        .loading-state svg {
+                            color: #ff6b35;
+                            margin-bottom: 1rem;
+                            animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+                        }
+
+                        @keyframes pulse {
+                            0%, 100% { opacity: 1; }
+                            50% { opacity: 0.5; }
+                        }
+
+                        .action-buttons {
+                            display: flex;
+                            gap: 1rem;
+                            margin-bottom: 2rem;
+                        }
+
+                        .primary-btn, .secondary-btn {
+                            flex: 1;
+                            padding: 1rem 1.5rem;
+                            border-radius: 8px;
+                            border: none;
+                            font-size: 1rem;
+                            font-weight: 600;
+                            cursor: pointer;
+                            display: flex;
+                            align-items: center;
+                            justify-content: center;
+                            gap: 0.5rem;
+                            transition: all 0.3s ease;
+                            font-family: 'Roboto Mono', monospace;
+                            text-transform: uppercase;
+                            letter-spacing: 0.5px;
+                        }
+
+                        .primary-btn {
+                            background: linear-gradient(135deg, #ff6b35 0%, #ff8c61 100%);
+                            color: #1a1a2e;
+                            box-shadow: 0 4px 16px rgba(255, 107, 53, 0.4);
+                        }
+
+                        .primary-btn:hover {
+                            transform: translateY(-2px);
+                            box-shadow: 0 8px 24px rgba(255, 107, 53, 0.6);
+                        }
+
+                        .primary-btn:active {
+                            transform: translateY(0);
+                        }
+
+                        .primary-btn.large {
+                            width: 100%;
+                            padding: 1.25rem;
+                            font-size: 1.1rem;
+                            margin-top: 2rem;
+                        }
+
+                        .secondary-btn {
+                            background: rgba(22, 33, 62, 0.8);
+                            color: #ff6b35;
+                            border: 2px solid rgba(255, 107, 53, 0.4);
+                        }
+
+                        .secondary-btn:hover {
+                            background: rgba(22, 33, 62, 1);
+                            border-color: #ff6b35;
+                            transform: translateY(-2px);
+                        }
+
+                        .hydrant-list {
+                            margin-top: 1rem;
+                        }
+
+                        .hydrant-list h2 {
+                            color: #ff6b35;
+                            font-size: 1.1rem;
+                            margin-bottom: 1rem;
+                            text-transform: uppercase;
+                            letter-spacing: 1px;
+                            font-weight: 700;
+                        }
+
+                        .hydrant-card {
+                            background: rgba(22, 33, 62, 0.6);
+                            border: 2px solid rgba(255, 107, 53, 0.2);
+                            border-radius: 10px;
+                            padding: 1.25rem;
+                            margin-bottom: 1rem;
+                            cursor: pointer;
+                            transition: all 0.3s ease;
+                        }
+
+                        .hydrant-card:hover {
+                            background: rgba(22, 33, 62, 0.9);
+                            border-color: #ff6b35;
+                            transform: translateX(8px);
+                            box-shadow: 0 4px 16px rgba(255, 107, 53, 0.3);
+                        }
+
+                        .hydrant-header {
+                            display: flex;
+                            justify-content: space-between;
+                            align-items: center;
+                            margin-bottom: 0.5rem;
+                        }
+
+                        .hydrant-number {
+                            font-size: 1.25rem;
+                            font-weight: 700;
+                            color: #ff6b35;
+                            letter-spacing: 1px;
+                        }
+
+                        .distance {
+                            background: rgba(255, 107, 53, 0.2);
+                            color: #ff6b35;
+                            padding: 0.25rem 0.75rem;
+                            border-radius: 20px;
+                            font-size: 0.85rem;
+                            font-weight: 600;
+                        }
+
+                        .hydrant-address {
+                            font-size: 1.1rem;
+                            margin-bottom: 0.75rem;
+                            color: #e8e8e8;
+                        }
+
+                        .hydrant-meta {
+                            display: flex;
+                            gap: 1rem;
+                            align-items: center;
+                            font-size: 0.9rem;
+                            color: #94a3b8;
+                        }
+
+                        .color-badge {
+                            padding: 0.25rem 0.75rem;
+                            border-radius: 20px;
+                            font-size: 0.8rem;
+                            font-weight: 700;
+                            text-transform: uppercase;
+                            letter-spacing: 0.5px;
+                        }
+
+                        .color-badge.red {
+                            background: rgba(220, 38, 38, 0.3);
+                            color: #fca5a5;
+                            border: 1px solid rgba(220, 38, 38, 0.5);
+                        }
+
+                        .color-badge.orange {
+                            background: rgba(249, 115, 22, 0.3);
+                            color: #fdba74;
+                            border: 1px solid rgba(249, 115, 22, 0.5);
+                        }
+
+                        .color-badge.green {
+                            background: rgba(34, 197, 94, 0.3);
+                            color: #86efac;
+                            border: 1px solid rgba(34, 197, 94, 0.5);
+                        }
+
+                        .color-badge.blue {
+                            background: rgba(59, 130, 246, 0.3);
+                            color: #93c5fd;
+                            border: 1px solid rgba(59, 130, 246, 0.5);
+                        }
+
+                        .color-badge.large {
+                            padding: 0.5rem 1.5rem;
+                            font-size: 1rem;
+                        }
+
+                        .empty-state {
+                            text-align: center;
+                            padding: 3rem 1rem;
+                            color: #94a3b8;
+                        }
+
+                        .empty-state svg {
+                            color: #475569;
+                            margin-bottom: 1rem;
+                        }
+
+                        .empty-state .hint {
+                            font-size: 0.9rem;
+                            margin-top: 0.5rem;
+                            color: #64748b;
+                        }
+
+                        .detail-container, .form-container, .assignments-container {
+                            background: rgba(22, 33, 62, 0.6);
+                            border: 2px solid rgba(255, 107, 53, 0.3);
+                            border-radius: 12px;
+                            padding: 2rem;
+                            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+                        }
+
+                        .detail-header {
+                            display: flex;
+                            justify-content: space-between;
+                            align-items: center;
+                            margin-bottom: 2rem;
+                            padding-bottom: 1rem;
+                            border-bottom: 2px solid rgba(255, 107, 53, 0.3);
+                        }
+
+                        .detail-header h1 {
+                            font-size: 2rem;
+                            color: #ff6b35;
+                            letter-spacing: 1px;
+                        }
+
+                        .detail-grid {
+                            display: grid;
+                            gap: 1.5rem;
+                            margin-bottom: 2rem;
+                        }
+
+                        .detail-item {
+                            display: flex;
+                            flex-direction: column;
+                            gap: 0.5rem;
+                        }
+
+                        .detail-item label {
+                            font-size: 0.85rem;
+                            text-transform: uppercase;
+                            letter-spacing: 1px;
+                            color: #94a3b8;
+                            font-weight: 600;
+                        }
+
+                        .detail-item div {
+                            font-size: 1.1rem;
+                            color: #e8e8e8;
+                            padding: 0.75rem;
+                            background: rgba(26, 26, 46, 0.6);
+                            border-radius: 6px;
+                            border: 1px solid rgba(255, 107, 53, 0.2);
+                        }
+
+                        .form-container h1, .assignments-container h1 {
+                            color: #ff6b35;
+                            margin-bottom: 0.5rem;
+                            font-size: 1.75rem;
+                            letter-spacing: 0.5px;
+                        }
+
+                        .form-subtitle {
+                            color: #94a3b8;
+                            margin-bottom: 2rem;
+                            font-size: 1.1rem;
+                        }
+
+                        .form-group {
+                            margin-bottom: 1.5rem;
+                        }
+
+                        .form-group label {
+                            display: block;
+                            margin-bottom: 0.5rem;
+                            font-size: 0.9rem;
+                            text-transform: uppercase;
+                            letter-spacing: 0.5px;
+                            color: #ff6b35;
+                            font-weight: 600;
+                        }
+
+                        .text-input, .textarea-input {
+                            width: 100%;
+                            background: rgba(26, 26, 46, 0.8);
+                            color: #e8e8e8;
+                            border: 2px solid rgba(255, 107, 53, 0.3);
+                            padding: 0.75rem 1rem;
+                            border-radius: 8px;
+                            font-size: 1rem;
+                            font-family: 'Roboto Mono', monospace;
+                            transition: all 0.3s ease;
+                        }
+
+                        .text-input:focus, .textarea-input:focus {
+                            outline: none;
+                            border-color: #ff6b35;
+                            box-shadow: 0 0 0 3px rgba(255, 107, 53, 0.2);
+                        }
+
+                        .textarea-input {
+                            resize: vertical;
+                            min-height: 100px;
+                        }
+
+                        .checkbox-grid {
+                            display: grid;
+                            gap: 0.75rem;
+                            margin: 1.5rem 0;
+                        }
+
+                        .checkbox-label {
+                            display: flex;
+                            align-items: center;
+                            gap: 0.75rem;
+                            padding: 1rem;
+                            background: rgba(26, 26, 46, 0.6);
+                            border: 2px solid rgba(255, 107, 53, 0.2);
+                            border-radius: 8px;
+                            cursor: pointer;
+                            transition: all 0.3s ease;
+                        }
+
+                        .checkbox-label:hover {
+                            background: rgba(26, 26, 46, 0.9);
+                            border-color: #ff6b35;
+                        }
+
+                        .checkbox-label input[type="checkbox"] {
+                            width: 20px;
+                            height: 20px;
+                            cursor: pointer;
+                            accent-color: #ff6b35;
+                        }
+
+                        .checkbox-label span {
+                            flex: 1;
+                            font-size: 1rem;
+                        }
+
+                        .checkbox-label svg {
+                            color: #86efac;
+                        }
+
+                        .button-group {
+                            display: grid;
+                            grid-template-columns: 1fr 1fr;
+                            gap: 1rem;
+                            margin-top: 2rem;
+                        }
+
+                        @media (max-width: 640px) {
+                            .button-group {
+                                grid-template-columns: 1fr;
+                            }
+
+                            .detail-header {
+                                flex-direction: column;
+                                align-items: flex-start;
+                                gap: 1rem;
+                            }
+                        }
+                    `}</style>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<HydrantInspectorApp />);
+    </script>
+</body>
+</html>
